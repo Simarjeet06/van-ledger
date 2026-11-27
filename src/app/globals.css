@@ -1,26 +1,46 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* One dark theme for the whole app. Pages use these names (bg-surface,
+   text-muted, border-line…) instead of raw Tailwind colours, so the look can
+   be changed here in one place. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+
+  --color-canvas: #0b0e14;       /* page background */
+  --color-surface: #151922;      /* cards, header, inputs */
+  --color-raised: #1d222d;       /* hover, chips, tracks */
+  --color-line: #262c38;         /* borders and dividers */
+  --color-line-strong: #353d4c;  /* input and button borders */
+
+  --color-fg: #e9ecf2;           /* main text */
+  --color-muted: #a3abba;        /* secondary text */
+  --color-subtle: #7d8597;       /* hints, captions */
+
+  --color-accent: #3b6ef5;       /* primary buttons */
+  --color-accent-hover: #2f5fe0;
+  --color-accent-fg: #8db0ff;    /* links on dark */
+
+  --color-good: #15803d;         /* payment received */
+  --color-good-hover: #166534;
+  --color-good-fg: #4ade80;
+  --color-good-soft: #0f2a1b;
+
+  --color-bad: #dc2626;          /* expense */
+  --color-bad-hover: #b91c1c;
+  --color-bad-fg: #f87171;
+  --color-bad-soft: #2b1316;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: dark; /* dark date pickers, scrollbars and file inputs */
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Stop iOS from flashing grey when buttons are tapped. */
+a,
+button {
+  -webkit-tap-highlight-color: transparent;
 }

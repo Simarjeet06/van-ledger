@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Van Ledger
 
-## Getting Started
+Daily expense, earnings and driver-salary records for the Amul van, replacing the
+paper register. Built with Next.js 16, Supabase (Postgres, Auth, Storage) and
+Tailwind, on free tiers only.
 
-First, run the development server:
+## Roles
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Admin** (papa, brother, cousin): sign up once with an allowed phone number.
+  Full access: dashboard, all entries (edit/delete), drivers, advances, fixed costs.
+- **Driver** (Day or Night shift): account created by an admin with a PIN. Can only
+  add expenses and payments received for their own shift, for today or yesterday.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Everyone logs in with **phone number + password/PIN**. The role is read from the
+account, and the app opens the matching screen.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Setup
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In **SQL Editor**, run `supabase/migrations/0001_init.sql`.
+3. Edit `supabase/seed_admins.sql` with the three admin phone numbers and run it.
+4. Copy `.env.example` to `.env.local` and fill in the values from
+   **Project Settings → API Keys**.
+5. `npm install` then `npm run dev`, and open http://localhost:3000/signup.
 
-## Learn More
+## How the numbers work
 
-To learn more about Next.js, take a look at the following resources:
+- Every entry is tagged **Day**, **Night** or **Common** (EMI, insurance…).
+- Diesel is counted under the shift that paid for it.
+- **Substitute pay** is an expense on the shift it covered, and is taken off that
+  regular driver's salary.
+- **Driver balance** = monthly salary − substitute pay − advances − salary paid.
+- **Monthly profit** = payments received − expenses − driver salaries, where each
+  driver's salary is counted under their own shift, net of substitute pay (so a
+  covered shift is never paid for twice).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Security
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Access rules are enforced in the database with row-level security, not just in
+the UI. Every insert, edit and delete is written to `audit_log` with who did it.
+Bill photos are compressed on the phone and stored in a private bucket.
