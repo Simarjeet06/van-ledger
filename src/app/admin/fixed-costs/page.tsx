@@ -44,7 +44,11 @@ export default async function FixedCostsPage() {
         </p>
 
         <div className="rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
-          {pending.length > 0 ? (
+          {!list.some((c) => c.active) ? (
+            <p className="text-sm text-muted">
+              No fixed costs yet. Add the van EMI, insurance and other monthly costs using the form.
+            </p>
+          ) : pending.length > 0 ? (
             <form action={postFixedCosts} className="flex flex-wrap items-center justify-between gap-3">
               <input type="hidden" name="month" value={month} />
               <p className="text-sm">
