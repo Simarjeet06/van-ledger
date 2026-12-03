@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { CATEGORY_LABELS, FIXED_COST_CATEGORIES } from "@/lib/constants";
 import { currentMonth, formatMonth, formatRupees, monthRange } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
-import { addFixedCost, postFixedCosts, toggleFixedCost } from "../actions";
+import { addFixedCost, postFixedCosts, toggleFixedCost } from "@/app/admin/actions";
 
 type FixedCost = {
   id: string;
@@ -15,17 +15,19 @@ type FixedCost = {
   active: boolean;
 };
 
-export default async function FixedCostsPage() {
+export default async function FixedCostsPage({ params }: PageProps<"/admin/fleets/[fleetId]/fixed-costs">) {
   await requireRole("admin");
+  const { fleetId } = await params;
   const month = currentMonth();
   const { from, to } = monthRange(month);
 
   const supabase = await createClient();
   const [{ data: costs }, { data: posted }] = await Promise.all([
-    supabase.from("fixed_costs").select("*").order("due_day"),
+    supabase.from("fixed_costs").select("*").eq("fleet_id", fleetId).order("due_day"),
     supabase
       .from("expenses")
       .select("fixed_cost_id")
+      .eq("fleet_id", fleetId)
       .not("fixed_cost_id", "is", null)
       .gte("entry_date", from)
       .lte("entry_date", to),
@@ -37,7 +39,7 @@ export default async function FixedCostsPage() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
       <section className="space-y-4">
-        <h1 className="text-xl font-semibold">Fixed costs</h1>
+        <h2 className="text-lg font-semibold">Fixed costs</h2>
         <p className="text-sm text-muted">
           Monthly costs like the van EMI. Add them to the month&apos;s expenses (under Common) with one
           tap.
@@ -51,6 +53,7 @@ export default async function FixedCostsPage() {
           ) : pending.length > 0 ? (
             <form action={postFixedCosts} className="flex flex-wrap items-center justify-between gap-3">
               <input type="hidden" name="month" value={month} />
+              <input type="hidden" name="fleet_id" value={fleetId} />
               <p className="text-sm">
                 <span className="font-semibold">{pending.length}</span> not yet added for{" "}
                 {formatMonth(month)} (
@@ -94,7 +97,7 @@ export default async function FixedCostsPage() {
 
       <section className="h-fit rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
         <h2 className="mb-3 font-semibold">Add fixed cost</h2>
-        <ActionForm action={addFixedCost} submitLabel="Add" resetOnSuccess>
+        <ActionForm action={addFixedCost.bind(null, fleetId)} submitLabel="Add" resetOnSuccess>
           <Field label="Name">
             <input name="name" required placeholder="Van EMI" className={inputClass} />
           </Field>

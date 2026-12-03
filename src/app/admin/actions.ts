@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getProfile } from "@/lib/auth";
 import { FIXED_COST_CATEGORIES, MIN_PASSWORD_LENGTH } from "@/lib/constants";
+import { getFleet } from "@/lib/data";
 import { isValidMonth } from "@/lib/dates";
 import { normalizePhone, phoneToAuthEmail } from "@/lib/phone";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
@@ -29,8 +30,13 @@ function amountOf(raw: string): number | null {
 // Drivers
 // ---------------------------------------------------------------------------
 
-export async function createDriver(_: ActionState, formData: FormData): Promise<ActionState> {
+export async function createDriver(
+  fleetId: string,
+  _: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   await requireAdmin();
+  if (!(await getFleet(fleetId))) return { error: "This van was not found." };
   const phone = normalizePhone(text(formData, "phone"));
   const fullName = text(formData, "full_name");
   const username = text(formData, "username").toLowerCase();
@@ -72,6 +78,7 @@ export async function createDriver(_: ActionState, formData: FormData): Promise<
     role: "driver",
     shift,
     monthly_salary: salary,
+    fleet_id: fleetId,
   });
   if (profileError) {
     await admin.auth.admin.deleteUser(created.user.id);
@@ -91,13 +98,16 @@ export async function updateDriver(
   const shift = text(formData, "shift");
   const salary = amountOf(text(formData, "monthly_salary"));
   const active = formData.get("active") === "on";
+  const fleetId = text(formData, "fleet_id");
   if (shift !== "day" && shift !== "night") return { error: "Choose Day or Night shift." };
   if (salary === null) return { error: "Enter the monthly salary." };
+  // Moving a driver to another van: past entries stay with the van they were made on.
+  if (!(await getFleet(fleetId))) return { error: "Choose a van." };
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({ shift, monthly_salary: salary, active })
+    .update({ shift, monthly_salary: salary, active, fleet_id: fleetId })
     .eq("id", id)
     .eq("role", "driver");
   if (error) return { error: "Could not save. Please try again." };
@@ -171,8 +181,13 @@ export async function deleteDriverPayment(formData: FormData) {
 // Fixed costs (EMI, insurance…)
 // ---------------------------------------------------------------------------
 
-export async function addFixedCost(_: ActionState, formData: FormData): Promise<ActionState> {
+export async function addFixedCost(
+  fleetId: string,
+  _: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   await requireAdmin();
+  if (!(await getFleet(fleetId))) return { error: "This van was not found." };
   const name = text(formData, "name");
   const category = text(formData, "category");
   const amount = amountOf(text(formData, "amount"));
@@ -188,10 +203,10 @@ export async function addFixedCost(_: ActionState, formData: FormData): Promise<
   const supabase = await createClient();
   const { error } = await supabase
     .from("fixed_costs")
-    .insert({ name, category, amount, due_day: dueDay });
+    .insert({ name, category, amount, due_day: dueDay, fleet_id: fleetId });
   if (error) return { error: "Could not save. Please try again." };
 
-  revalidatePath("/admin/fixed-costs");
+  revalidatePath("/admin", "layout");
   return { ok: "Added." };
 }
 
@@ -202,18 +217,23 @@ export async function toggleFixedCost(formData: FormData) {
     .from("fixed_costs")
     .update({ active: formData.get("active") === "true" })
     .eq("id", text(formData, "id"));
-  revalidatePath("/admin/fixed-costs");
+  revalidatePath("/admin", "layout");
 }
 
-// Adds each active fixed cost as a Common expense on its due date in the given
-// month. Safe to press twice: a cost already added for that month is skipped.
+// Adds each of one van's active fixed costs as a Common expense on its due date
+// in the given month. Safe to press twice: a cost already added is skipped.
 export async function postFixedCosts(formData: FormData) {
   await requireAdmin();
   const month = text(formData, "month");
-  if (!isValidMonth(month)) return;
+  const fleetId = text(formData, "fleet_id");
+  if (!isValidMonth(month) || !(await getFleet(fleetId))) return;
 
   const supabase = await createClient();
-  const { data: costs } = await supabase.from("fixed_costs").select("*").eq("active", true);
+  const { data: costs } = await supabase
+    .from("fixed_costs")
+    .select("*")
+    .eq("active", true)
+    .eq("fleet_id", fleetId);
   for (const cost of costs ?? []) {
     await supabase.from("expenses").upsert(
       {
@@ -223,9 +243,78 @@ export async function postFixedCosts(formData: FormData) {
         amount: cost.amount,
         reason: cost.name,
         fixed_cost_id: cost.id,
+        fleet_id: fleetId,
       },
       { onConflict: "fixed_cost_id,entry_date", ignoreDuplicates: true },
     );
   }
   revalidatePath("/admin", "layout");
+}
+
+// ---------------------------------------------------------------------------
+// Fleets (one per vehicle)
+// ---------------------------------------------------------------------------
+
+type FleetInput = {
+  name: string;
+  reg_number: string | null;
+  vehicle: string | null;
+  route: string | null;
+  notes: string | null;
+};
+
+// Number plates are stored in capitals without spaces or dashes: PB10AB1234.
+function readFleet(formData: FormData): FleetInput | { error: string } {
+  const name = text(formData, "name");
+  const reg = text(formData, "reg_number").toUpperCase().replace(/[\s-]/g, "");
+  if (!name || name.length > 40) return { error: "Enter a short name, e.g. Van 2." };
+  if (reg && !/^[A-Z0-9]{4,12}$/.test(reg))
+    return { error: "Number plate should look like PB 10 AB 1234." };
+  return {
+    name,
+    reg_number: reg || null,
+    vehicle: text(formData, "vehicle") || null,
+    route: text(formData, "route") || null,
+    notes: text(formData, "notes") || null,
+  };
+}
+
+export async function createFleet(_: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const input = readFleet(formData);
+  if ("error" in input) return input;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("fleets").insert(input).select("id").single();
+  if (error) {
+    return {
+      error: error.code === "23505" ? "A van with this number plate already exists." : "Could not save. Please try again.",
+    };
+  }
+  revalidatePath("/admin", "layout");
+  redirect(`/admin/fleets/${data.id}`);
+}
+
+export async function updateFleet(
+  fleetId: string,
+  _: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireAdmin();
+  const input = readFleet(formData);
+  if ("error" in input) return input;
+  const active = formData.get("active") === "on";
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("fleets")
+    .update({ ...input, active })
+    .eq("id", fleetId);
+  if (error) {
+    return {
+      error: error.code === "23505" ? "A van with this number plate already exists." : "Could not save. Please try again.",
+    };
+  }
+  revalidatePath("/admin", "layout");
+  return { ok: "Saved." };
 }

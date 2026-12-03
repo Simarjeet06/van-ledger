@@ -10,6 +10,8 @@ export type Profile = {
   phone: string;
   role: Role;
   shift: Shift | null;
+  // the van a driver works on; null for admins
+  fleet_id: string | null;
   monthly_salary: number | null;
   active: boolean;
 };

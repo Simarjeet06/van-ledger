@@ -9,6 +9,7 @@ import {
   type Category,
   type EntryShift,
 } from "./constants";
+import { fleetPath, getFleet } from "./data";
 import { addDays, todayIST } from "./dates";
 import { createClient } from "./supabase/server";
 
@@ -50,9 +51,17 @@ async function requireAdminForAction(): Promise<Profile> {
   return profile;
 }
 
-function afterSave(profile: Profile, saved: "expense" | "payment"): never {
+function afterSave(profile: Profile, fleetId: string): never {
   revalidatePath("/", "layout");
-  redirect(profile.role === "admin" ? "/admin/entries" : `/driver?saved=${saved}`);
+  redirect(profile.role === "admin" ? `${fleetPath(fleetId)}/entries` : "/driver?saved=expense");
+}
+
+// The fleet an entry belongs to: a driver's own van, or for admins the fleet
+// whose pages they are on (checked to exist).
+async function entryFleet(profile: Profile, fleetId: string | null): Promise<string | null> {
+  if (profile.role === "driver") return profile.fleet_id;
+  if (!fleetId) return null;
+  return (await getFleet(fleetId))?.id ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -72,6 +81,7 @@ type ExpenseInput = {
 async function readExpense(
   formData: FormData,
   profile: Profile,
+  fleetId: string,
 ): Promise<ExpenseInput | { error: string }> {
   const entry_date = text(formData, "entry_date");
   const category = text(formData, "category") as Category;
@@ -115,6 +125,7 @@ async function readExpense(
       .select("id, shift")
       .eq("id", driver_id)
       .eq("role", "driver")
+      .eq("fleet_id", fleetId)
       .maybeSingle();
     if (!driver) return { error: "Choose which driver the substitute replaced." };
     return { entry_date, shift: driver.shift, category, amount, reason, odometer_km, driver_id };
@@ -125,26 +136,37 @@ async function readExpense(
   return { entry_date, shift, category, amount, reason, odometer_km, driver_id: null };
 }
 
-export async function addExpense(_: EntryFormState, formData: FormData): Promise<EntryFormState> {
+// Drivers call this with fleetId null; their own van is used.
+export async function addExpense(
+  fleetId: string | null,
+  _: EntryFormState,
+  formData: FormData,
+): Promise<EntryFormState> {
   const profile = await signedIn();
-  const input = await readExpense(formData, profile);
+  const fleet = await entryFleet(profile, fleetId);
+  if (!fleet) return { error: "This van was not found." };
+  const input = await readExpense(formData, profile, fleet);
   if ("error" in input) return input;
 
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("expenses")
-    .insert({ ...input, bill_path: billPath(formData, profile), created_by: profile.id });
+  const { error } = await supabase.from("expenses").insert({
+    ...input,
+    fleet_id: fleet,
+    bill_path: billPath(formData, profile),
+    created_by: profile.id,
+  });
   if (error) return { error: "Could not save. Please try again." };
-  afterSave(profile, "expense");
+  afterSave(profile, fleet);
 }
 
 export async function updateExpense(
+  fleetId: string,
   id: string,
   _: EntryFormState,
   formData: FormData,
 ): Promise<EntryFormState> {
   const profile = await requireAdminForAction();
-  const input = await readExpense(formData, profile);
+  const input = await readExpense(formData, profile, fleetId);
   if ("error" in input) return input;
 
   const update: Record<string, unknown> = { ...input };
@@ -152,9 +174,13 @@ export async function updateExpense(
   if (newBill) update.bill_path = newBill;
 
   const supabase = await createClient();
-  const { error } = await supabase.from("expenses").update(update).eq("id", id);
+  const { error } = await supabase
+    .from("expenses")
+    .update(update)
+    .eq("id", id)
+    .eq("fleet_id", fleetId);
   if (error) return { error: "Could not save. Please try again." };
-  afterSave(profile, "expense");
+  afterSave(profile, fleetId);
 }
 
 // ---------------------------------------------------------------------------
@@ -171,7 +197,8 @@ type PaymentInput = {
   note: string | null;
 };
 
-function readPayment(formData: FormData, profile: Profile): PaymentInput | { error: string } {
+// Payments received are entered by admins only.
+function readPayment(formData: FormData): PaymentInput | { error: string } {
   const entry_date = text(formData, "entry_date");
   const period_from = text(formData, "period_from") || entry_date;
   const period_to = text(formData, "period_to") || entry_date;
@@ -185,36 +212,41 @@ function readPayment(formData: FormData, profile: Profile): PaymentInput | { err
   if (amount === null) return { error: "Enter a valid amount." };
   if (!payer) return { error: "Enter who paid." };
 
-  if (profile.role === "driver") {
-    if (!driverDateAllowed(entry_date)) return { error: "You can only enter today or yesterday." };
-    return { entry_date, period_from, period_to, shift: profile.shift!, amount, payer, note };
-  }
-
   const shift = text(formData, "shift");
   if (shift !== "day" && shift !== "night") return { error: "Choose Day or Night shift." };
   return { entry_date, period_from, period_to, shift, amount, payer, note };
 }
 
-export async function addPayment(_: EntryFormState, formData: FormData): Promise<EntryFormState> {
-  const profile = await signedIn();
-  const input = readPayment(formData, profile);
+export async function addPayment(
+  fleetId: string,
+  _: EntryFormState,
+  formData: FormData,
+): Promise<EntryFormState> {
+  const profile = await requireAdminForAction();
+  const fleet = await entryFleet(profile, fleetId);
+  if (!fleet) return { error: "This van was not found." };
+  const input = readPayment(formData);
   if ("error" in input) return input;
 
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("payments_received")
-    .insert({ ...input, bill_path: billPath(formData, profile), created_by: profile.id });
+  const { error } = await supabase.from("payments_received").insert({
+    ...input,
+    fleet_id: fleet,
+    bill_path: billPath(formData, profile),
+    created_by: profile.id,
+  });
   if (error) return { error: "Could not save. Please try again." };
-  afterSave(profile, "payment");
+  afterSave(profile, fleet);
 }
 
 export async function updatePayment(
+  fleetId: string,
   id: string,
   _: EntryFormState,
   formData: FormData,
 ): Promise<EntryFormState> {
   const profile = await requireAdminForAction();
-  const input = readPayment(formData, profile);
+  const input = readPayment(formData);
   if ("error" in input) return input;
 
   const update: Record<string, unknown> = { ...input };
@@ -222,9 +254,13 @@ export async function updatePayment(
   if (newBill) update.bill_path = newBill;
 
   const supabase = await createClient();
-  const { error } = await supabase.from("payments_received").update(update).eq("id", id);
+  const { error } = await supabase
+    .from("payments_received")
+    .update(update)
+    .eq("id", id)
+    .eq("fleet_id", fleetId);
   if (error) return { error: "Could not save. Please try again." };
-  afterSave(profile, "payment");
+  afterSave(profile, fleetId);
 }
 
 // ---------------------------------------------------------------------------
@@ -235,11 +271,12 @@ export async function deleteEntry(formData: FormData) {
   await requireAdminForAction();
   const kind = text(formData, "kind");
   const id = text(formData, "id");
+  const fleetId = text(formData, "fleet_id");
   const table = kind === "payment" ? "payments_received" : "expenses";
 
   const supabase = await createClient();
-  await supabase.from(table).delete().eq("id", id);
+  await supabase.from(table).delete().eq("id", id).eq("fleet_id", fleetId);
   // The bill photo is kept in storage so the record can still be checked later.
   revalidatePath("/", "layout");
-  redirect("/admin/entries");
+  redirect(`${fleetPath(fleetId)}/entries`);
 }

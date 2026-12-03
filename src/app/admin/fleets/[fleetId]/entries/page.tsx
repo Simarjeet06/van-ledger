@@ -3,7 +3,7 @@ import { DeleteEntryButton } from "@/components/delete-button";
 import { MonthPicker } from "@/components/month-picker";
 import { requireRole } from "@/lib/auth";
 import { CATEGORY_LABELS, SHIFT_LABELS, type EntryShift } from "@/lib/constants";
-import { getMonthEntries, getProfiles, signBillUrls } from "@/lib/data";
+import { fleetPath, getMonthEntries, getProfiles, signBillUrls } from "@/lib/data";
 import {
   currentMonth,
   formatDate,
@@ -35,14 +35,16 @@ const FILTERS = [
   { key: "common", label: "Common" },
 ];
 
-export default async function EntriesPage({ searchParams }: PageProps<"/admin/entries">) {
+export default async function EntriesPage({ params: routeParams, searchParams }: PageProps<"/admin/fleets/[fleetId]/entries">) {
   await requireRole("admin");
+  const { fleetId } = await routeParams;
+  const base = fleetPath(fleetId);
   const params = await searchParams;
   const month = isValidMonth(params.month as string) ? (params.month as string) : currentMonth();
   const shift = (params.shift as string) ?? "all";
 
   const [{ expenses, payments }, profiles] = await Promise.all([
-    getMonthEntries(month),
+    getMonthEntries(month, fleetId),
     getProfiles(),
   ]);
   const usernames = new Map(profiles.map((p) => [p.id, p.username]));
@@ -94,12 +96,12 @@ export default async function EntriesPage({ searchParams }: PageProps<"/admin/en
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-semibold">Entries · {formatMonth(month)}</h1>
+        <h2 className="text-lg font-semibold">Entries · {formatMonth(month)}</h2>
         <div className="flex gap-2 text-sm">
-          <Link href="/admin/entries/new-expense" className="rounded-lg bg-bad px-3 py-2 font-medium text-white transition-colors hover:bg-bad-hover">
+          <Link href={`${base}/entries/new-expense`} className="rounded-lg bg-bad px-3 py-2 font-medium text-white transition-colors hover:bg-bad-hover">
             − Expense
           </Link>
-          <Link href="/admin/entries/new-payment" className="rounded-lg bg-good px-3 py-2 font-medium text-white transition-colors hover:bg-good-hover">
+          <Link href={`${base}/entries/new-payment`} className="rounded-lg bg-good px-3 py-2 font-medium text-white transition-colors hover:bg-good-hover">
             + Payment
           </Link>
         </div>
@@ -110,7 +112,7 @@ export default async function EntriesPage({ searchParams }: PageProps<"/admin/en
           {FILTERS.map((f) => (
             <Link
               key={f.key}
-              href={`/admin/entries?month=${month}&shift=${f.key}`}
+              href={`${base}/entries?month=${month}&shift=${f.key}`}
               className={`rounded-md px-3 py-1.5 font-medium ${
                 shift === f.key ? "bg-accent text-white" : "text-muted"
               }`}
@@ -168,10 +170,10 @@ export default async function EntriesPage({ searchParams }: PageProps<"/admin/en
                     </a>
                   )}
                   <span className="ml-auto flex gap-4">
-                    <Link href={`/admin/entries/${r.kind}/${r.id}`} className="text-sm font-medium text-accent-fg">
+                    <Link href={`${base}/entries/${r.kind}/${r.id}`} className="text-sm font-medium text-accent-fg">
                       Edit
                     </Link>
-                    <DeleteEntryButton kind={r.kind} id={r.id} />
+                    <DeleteEntryButton kind={r.kind} id={r.id} fleetId={fleetId} />
                   </span>
                 </div>
               </li>

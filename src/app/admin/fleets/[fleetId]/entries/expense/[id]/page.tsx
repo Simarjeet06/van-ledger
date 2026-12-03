@@ -2,25 +2,26 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExpenseForm } from "@/components/expense-form";
 import { requireRole } from "@/lib/auth";
-import { getProfiles, signBillUrls, type Expense } from "@/lib/data";
+import { fleetPath, getProfiles, signBillUrls, type Expense } from "@/lib/data";
 import { addDays, todayIST } from "@/lib/dates";
 import { updateExpense } from "@/lib/entry-actions";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function EditExpensePage({ params }: PageProps<"/admin/entries/expense/[id]">) {
+export default async function EditExpensePage({ params }: PageProps<"/admin/fleets/[fleetId]/entries/expense/[id]">) {
   await requireRole("admin");
-  const { id } = await params;
+  const { fleetId, id } = await params;
+  const base = fleetPath(fleetId);
   const supabase = await createClient();
-  const { data } = await supabase.from("expenses").select("*").eq("id", id).maybeSingle<Expense>();
+  const { data } = await supabase.from("expenses").select("*").eq("id", id).eq("fleet_id", fleetId).maybeSingle<Expense>();
   if (!data) notFound();
 
   const today = todayIST();
-  const drivers = (await getProfiles()).filter((p) => p.role === "driver");
+  const drivers = (await getProfiles()).filter((p) => p.role === "driver" && p.fleet_id === fleetId);
   const bill = (await signBillUrls([data.bill_path])).get(data.bill_path ?? "");
 
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <Link href="/admin/entries" className="text-sm font-medium text-accent-fg">
+      <Link href={`${base}/entries`} className="text-sm font-medium text-accent-fg">
         ← Entries
       </Link>
       <h1 className="text-xl font-semibold">Edit expense</h1>
@@ -30,7 +31,7 @@ export default async function EditExpensePage({ params }: PageProps<"/admin/entr
         </a>
       )}
       <ExpenseForm
-        action={updateExpense.bind(null, id)}
+        action={updateExpense.bind(null, fleetId, id)}
         isAdmin
         today={today}
         yesterday={addDays(today, -1)}

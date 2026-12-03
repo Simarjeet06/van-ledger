@@ -13,7 +13,7 @@ export default async function DriverExpensePage() {
         ← Back
       </Link>
       <h1 className="text-xl font-semibold">Add expense</h1>
-      <ExpenseForm action={addExpense} isAdmin={false} today={today} yesterday={addDays(today, -1)} />
+      <ExpenseForm action={addExpense.bind(null, null)} isAdmin={false} today={today} yesterday={addDays(today, -1)} />
     </div>
   );
 }

@@ -3,33 +3,34 @@ import { ActionForm } from "@/components/action-form";
 import { Field, inputClass } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { MIN_PASSWORD_LENGTH, SHIFT_LABELS } from "@/lib/constants";
-import { getMonthEntries, getProfiles } from "@/lib/data";
+import { fleetPath, getMonthEntries, getProfiles } from "@/lib/data";
 import { currentMonth, formatMonth, formatRupees } from "@/lib/dates";
 import { driverBalances } from "@/lib/summary";
-import { createDriver } from "../actions";
+import { createDriver } from "@/app/admin/actions";
 
-export default async function DriversPage() {
+export default async function DriversPage({ params }: PageProps<"/admin/fleets/[fleetId]/drivers">) {
   await requireRole("admin");
+  const { fleetId } = await params;
+  const base = fleetPath(fleetId);
   const month = currentMonth();
-  const [profiles, entries] = await Promise.all([getProfiles(), getMonthEntries(month)]);
-  const drivers = profiles.filter((p) => p.role === "driver");
+  const [profiles, entries] = await Promise.all([getProfiles(), getMonthEntries(month, fleetId)]);
+  const drivers = profiles.filter((p) => p.role === "driver" && p.fleet_id === fleetId);
   const balances = driverBalances(drivers, entries.expenses, entries.driverPayments);
-  const admins = profiles.filter((p) => p.role === "admin");
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
       <section className="space-y-3">
-        <h1 className="text-xl font-semibold">Drivers</h1>
+        <h2 className="text-lg font-semibold">Drivers</h2>
         {balances.length === 0 ? (
           <p className="rounded-xl border border-dashed border-line-strong bg-surface px-4 py-8 text-center text-subtle">
-            No drivers yet. Add one using the form.
+            No drivers on this van yet. Add one using the form.
           </p>
         ) : (
           <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
             {balances.map((b) => (
               <li key={b.driver.id}>
                 <Link
-                  href={`/admin/drivers/${b.driver.id}`}
+                  href={`${base}/drivers/${b.driver.id}`}
                   className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-raised"
                 >
                   <div>
@@ -52,20 +53,11 @@ export default async function DriversPage() {
             ))}
           </ul>
         )}
-
-        <h2 className="pt-4 font-semibold">Admins</h2>
-        <ul className="divide-y divide-line rounded-xl border border-line bg-surface text-sm">
-          {admins.map((a) => (
-            <li key={a.id} className="px-4 py-2">
-              {a.full_name} · @{a.username} · {a.phone}
-            </li>
-          ))}
-        </ul>
       </section>
 
       <section className="h-fit rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
         <h2 className="mb-3 font-semibold">Add a driver</h2>
-        <ActionForm action={createDriver} submitLabel="Create driver login" resetOnSuccess>
+        <ActionForm action={createDriver.bind(null, fleetId)} submitLabel="Create driver login" resetOnSuccess>
           <Field label="Full name">
             <input name="full_name" required className={inputClass} />
           </Field>

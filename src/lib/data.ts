@@ -1,11 +1,24 @@
 import "server-only";
+import { cache } from "react";
 import type { Profile } from "./auth";
 import type { Category, EntryShift, Shift } from "./constants";
 import { monthRange } from "./dates";
 import { createClient } from "./supabase/server";
 
+export type Fleet = {
+  id: string;
+  name: string;
+  reg_number: string | null;
+  vehicle: string | null;
+  route: string | null;
+  notes: string | null;
+  active: boolean;
+  created_at: string;
+};
+
 export type Expense = {
   id: string;
+  fleet_id: string;
   entry_date: string;
   shift: EntryShift;
   category: Category;
@@ -23,6 +36,7 @@ export type Expense = {
 
 export type Payment = {
   id: string;
+  fleet_id: string;
   entry_date: string;
   period_from: string;
   period_to: string;
@@ -53,24 +67,49 @@ function withNumbers<T extends { amount: unknown }>(rows: T[] | null): (T & { am
   return (rows ?? []).map((r) => ({ ...r, amount: Number(r.amount) }));
 }
 
-export async function getMonthEntries(month: string) {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: string): boolean {
+  return UUID_RE.test(value);
+}
+
+// Links inside one fleet's admin pages.
+export function fleetPath(fleetId: string): string {
+  return `/admin/fleets/${fleetId}`;
+}
+
+export async function getFleets(): Promise<Fleet[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("fleets").select("*").order("created_at");
+  return (data ?? []) as Fleet[];
+}
+
+// One fleet, or null if the id is not a fleet this user can see. Cached per request.
+export const getFleet = cache(async (fleetId: string): Promise<Fleet | null> => {
+  if (!isUuid(fleetId)) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("fleets").select("*").eq("id", fleetId).maybeSingle();
+  return (data as Fleet | null) ?? null;
+});
+
+// A month's entries. With a fleet id, only that fleet's expenses and payments;
+// without one, every fleet's (for the all-fleets overview).
+export async function getMonthEntries(month: string, fleetId: string | null) {
   const { from, to } = monthRange(month);
   const supabase = await createClient();
+  let expenseQuery = supabase.from("expenses").select("*").gte("entry_date", from).lte("entry_date", to);
+  let paymentQuery = supabase
+    .from("payments_received")
+    .select("*")
+    .gte("entry_date", from)
+    .lte("entry_date", to);
+  if (fleetId) {
+    expenseQuery = expenseQuery.eq("fleet_id", fleetId);
+    paymentQuery = paymentQuery.eq("fleet_id", fleetId);
+  }
   const [expenses, payments, driverPayments] = await Promise.all([
-    supabase
-      .from("expenses")
-      .select("*")
-      .gte("entry_date", from)
-      .lte("entry_date", to)
-      .order("entry_date", { ascending: false })
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("payments_received")
-      .select("*")
-      .gte("entry_date", from)
-      .lte("entry_date", to)
-      .order("entry_date", { ascending: false })
-      .order("created_at", { ascending: false }),
+    expenseQuery.order("entry_date", { ascending: false }).order("created_at", { ascending: false }),
+    paymentQuery.order("entry_date", { ascending: false }).order("created_at", { ascending: false }),
     supabase
       .from("driver_payments")
       .select("*")

@@ -5,7 +5,7 @@ import { MonthPicker } from "@/components/month-picker";
 import { Field, inputClass } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { MIN_PASSWORD_LENGTH } from "@/lib/constants";
-import { getMonthEntries, getProfiles } from "@/lib/data";
+import { fleetPath, getFleets, getMonthEntries, getProfiles } from "@/lib/data";
 import {
   currentMonth,
   formatDate,
@@ -15,19 +15,24 @@ import {
   todayIST,
 } from "@/lib/dates";
 import { driverBalances } from "@/lib/summary";
-import { addDriverPayment, deleteDriverPayment, resetDriverPin, updateDriver } from "../../actions";
+import { addDriverPayment, deleteDriverPayment, resetDriverPin, updateDriver } from "@/app/admin/actions";
 
 export default async function DriverDetailPage({
   params,
   searchParams,
-}: PageProps<"/admin/drivers/[id]">) {
+}: PageProps<"/admin/fleets/[fleetId]/drivers/[id]">) {
   await requireRole("admin");
-  const { id } = await params;
+  const { fleetId, id } = await params;
+  const base = fleetPath(fleetId);
   const query = await searchParams;
   const month = isValidMonth(query.month as string) ? (query.month as string) : currentMonth();
 
-  const [profiles, entries] = await Promise.all([getProfiles(), getMonthEntries(month)]);
-  const driver = profiles.find((p) => p.id === id && p.role === "driver");
+  const [profiles, entries, fleets] = await Promise.all([
+    getProfiles(),
+    getMonthEntries(month, fleetId),
+    getFleets(),
+  ]);
+  const driver = profiles.find((p) => p.id === id && p.role === "driver" && p.fleet_id === fleetId);
   if (!driver) notFound();
   const usernames = new Map(profiles.map((p) => [p.id, p.username]));
 
@@ -39,10 +44,10 @@ export default async function DriverDetailPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href="/admin/drivers" className="text-sm font-medium text-accent-fg">
+          <Link href={`${base}/drivers`} className="text-sm font-medium text-accent-fg">
             ← Drivers
           </Link>
-          <h1 className="text-xl font-semibold">{driver.full_name}</h1>
+          <h2 className="text-xl font-semibold">{driver.full_name}</h2>
           <p className="text-sm text-muted">
             @{driver.username} · {driver.phone}
           </p>
@@ -131,6 +136,16 @@ export default async function DriverDetailPage({
         <section className="rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
           <h2 className="mb-3 font-semibold">Driver details</h2>
           <ActionForm action={updateDriver.bind(null, id)} submitLabel="Save details">
+            <Field label="Van" hint="Moving a driver keeps their past entries on this van.">
+              <select name="fleet_id" defaultValue={fleetId} className={inputClass}>
+                {fleets.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                    {f.active ? "" : " (inactive)"}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <Field label="Shift">
               <select name="shift" defaultValue={driver.shift!} className={inputClass}>
                 <option value="day">Day</option>

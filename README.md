@@ -4,12 +4,22 @@ Daily expense, earnings and driver-salary records for the Amul van, replacing th
 paper register. Built with Next.js 16, Supabase (Postgres, Auth, Storage) and
 Tailwind, on free tiers only.
 
+## Fleets
+
+Each **fleet** is one vehicle (name, number plate, vehicle, route, notes). Drivers,
+entries and fixed costs belong to a fleet, so more vans can be added later without
+mixing up their money. Admins land on the **Fleets** page (every van with this
+month's earnings, expenses and profit) and open a van to see its Dashboard,
+Entries, Drivers, Fixed costs and Details.
+
 ## Roles
 
 - **Admin** (papa, brother, cousin): sign up once with an allowed phone number.
-  Full access: dashboard, all entries (edit/delete), drivers, advances, fixed costs.
-- **Driver** (Day or Night shift): account created by an admin with a PIN. Can only
-  add expenses and payments received for their own shift, for today or yesterday.
+  Full access to every fleet: dashboards, all entries (edit/delete), drivers,
+  advances, fixed costs, van details.
+- **Driver** (one van, Day or Night shift): account created by an admin with a PIN.
+  Can only add expenses for their own van and shift, for today or yesterday.
+  Income (payments received) is admin-only: drivers can neither add nor see it.
 
 Everyone logs in with **phone number + password/PIN**. The role is read from the
 account, and the app opens the matching screen.
@@ -17,7 +27,8 @@ account, and the app opens the matching screen.
 ## Setup
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. In **SQL Editor**, run `supabase/migrations/0001_init.sql`.
+2. In **SQL Editor**, run `supabase/migrations/0001_init.sql`, then
+   `supabase/migrations/0002_fleets.sql`.
 3. Edit `supabase/seed_admins.sql` with the three admin phone numbers and run it.
 4. Copy `.env.example` to `.env.local` and fill in the values from
    **Project Settings → API Keys**.
