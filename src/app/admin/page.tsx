@@ -2,9 +2,11 @@ import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { FleetFields } from "@/components/fleet-fields";
 import { MonthPicker } from "@/components/month-picker";
+import { MoneySum } from "@/components/money";
+import { Pa } from "@/components/pa";
 import { requireRole } from "@/lib/auth";
 import { fleetPath, getFleets, getMonthEntries, getProfiles } from "@/lib/data";
-import { currentMonth, formatMonth, formatRupees, isValidMonth } from "@/lib/dates";
+import { currentMonth, formatRupees, isValidMonth } from "@/lib/dates";
 import { formatPlate } from "@/lib/fleet";
 import { driverBalances, summarize, type Summary } from "@/lib/summary";
 import { createFleet } from "./actions";
@@ -42,112 +44,148 @@ export default async function FleetsPage({ searchParams }: PageProps<"/admin">) 
   const inactive = perFleet.filter((f) => !f.fleet.active);
   const total = (pick: (s: Summary) => number) => shown.reduce((sum, f) => sum + pick(f.summary), 0);
 
+  const totalIn = total((s) => s.earnings.total);
+  const totalOut = total((s) => s.expenses.total + s.salaries.total);
+  const left = totalIn - totalOut;
+  const isThisMonth = month === currentMonth();
+  const both = shown.length === 2 ? "both vans" : shown.length > 2 ? `all ${shown.length} vans` : "your van";
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Fleets</h1>
-          <p className="text-sm text-muted">{formatMonth(month)} · tap a van to open it</p>
+    <>
+      <section className="bg-ink text-white">
+        <div className="mx-auto max-w-6xl px-4 pt-2 pb-7">
+          <MonthPicker month={month} dark />
+          <h1 className="mt-4 font-display text-[clamp(30px,4.6vw,46px)] leading-[1.05] font-bold tracking-tight text-balance">
+            {left < 0 ? `${formatRupees(-left)} loss` : `${formatRupees(left)} left in hand`} from {both}
+            {isThisMonth ? " this month" : ""}
+          </h1>
+          <Pa className="mt-1.5 block text-xl text-ink-fg">
+            {left < 0 ? `${formatRupees(-left)} ਘਾਟਾ` : `${formatRupees(left)} ਬਚੇ`}
+          </Pa>
+          {shown.length > 0 && (
+            <div className="mt-5">
+              <MoneySum cameIn={totalIn} wentOut={totalOut} wentOutNote="Expenses and driver salaries" />
+            </div>
+          )}
         </div>
-        <MonthPicker month={month} />
-      </div>
+      </section>
 
-      {shown.length > 1 && (
-        <section className="grid grid-cols-3 gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm shadow-black/20">
-          <p className="col-span-3 text-sm font-semibold">All fleets</p>
-          <Stat label="Earnings" value={total((s) => s.earnings.total)} />
-          <Stat label="Expenses" value={total((s) => s.expenses.total + s.salaries.total)} />
-          <Stat label="Profit" value={total((s) => s.profit.total)} strong />
-        </section>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {shown.map(({ fleet, summary, driverCount }) => (
-          <Link
-            key={fleet.id}
-            href={`${fleetPath(fleet.id)}?month=${month}`}
-            className="group rounded-2xl border border-line bg-surface p-4 shadow-sm shadow-black/20 transition-colors hover:border-accent/60 hover:bg-raised"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-lg font-semibold">{fleet.name}</p>
-                <p className="truncate text-sm text-muted">
-                  {[fleet.vehicle, fleet.route, `${driverCount} driver${driverCount === 1 ? "" : "s"}`]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-              {fleet.reg_number ? (
-                <span className="shrink-0 rounded-md border border-line-strong bg-canvas px-2 py-0.5 font-mono text-xs tracking-wider">
-                  {formatPlate(fleet.reg_number)}
-                </span>
-              ) : (
-                <span className="shrink-0 text-xs text-subtle">No plate added</span>
-              )}
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-3">
-              <Stat label="Earnings" value={summary.earnings.total} />
-              <Stat label="Expenses" value={summary.expenses.total + summary.salaries.total} />
-              <Stat label="Profit" value={summary.profit.total} strong />
-            </div>
-            <p className="mt-3 text-sm font-medium text-accent-fg group-hover:underline">Open {fleet.name} →</p>
-          </Link>
-        ))}
-
-        <details className="rounded-2xl border border-dashed border-line-strong p-4 open:border-solid open:bg-surface">
-          <summary className="cursor-pointer list-none text-center font-medium text-accent-fg">
-            + Add a van
-          </summary>
-          <div className="mt-4">
-            <ActionForm action={createFleet} submitLabel="Add van">
-              <FleetFields />
-            </ActionForm>
-          </div>
-        </details>
-      </div>
-
-      {inactive.length > 0 && (
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-7 px-4 py-6">
         <section>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-subtle">Inactive vans</h2>
-          <ul className="divide-y divide-line rounded-xl border border-line bg-surface text-sm">
-            {inactive.map(({ fleet }) => (
-              <li key={fleet.id}>
-                <Link href={fleetPath(fleet.id)} className="block px-4 py-3 hover:bg-raised">
-                  {fleet.name}
-                  {fleet.reg_number && <span className="text-subtle"> · {formatPlate(fleet.reg_number)}</span>}
+          <h2 className="mb-3 text-xl font-bold">
+            Choose a van <Pa className="text-muted">ਗੱਡੀ ਚੁਣੋ</Pa>
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map(({ fleet, summary, driverCount }) => {
+              const cameIn = summary.earnings.total;
+              const wentOut = summary.expenses.total + summary.salaries.total;
+              const outShare = cameIn > 0 ? Math.min(100, (wentOut / cameIn) * 100) : wentOut > 0 ? 100 : 0;
+              return (
+                <Link
+                  key={fleet.id}
+                  href={`${fleetPath(fleet.id)}?month=${month}`}
+                  className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 transition hover:border-accent hover:ring-3 hover:ring-in-soft"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xl font-bold">{fleet.name}</p>
+                      <p className="text-[15px] text-muted">
+                        {[fleet.vehicle, fleet.route, `${driverCount} driver${driverCount === 1 ? "" : "s"}`]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    {fleet.reg_number && (
+                      <span className="shrink-0 rounded-md border-2 border-fg bg-[#fff7d6] px-2 py-0.5 text-sm font-bold tracking-wider whitespace-nowrap">
+                        {formatPlate(fleet.reg_number)}
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-[15px] text-muted">{summary.profit.total < 0 ? "Loss" : "Left in hand"}</p>
+                    <p
+                      className={`font-display text-[34px] leading-tight font-bold tabular-nums ${
+                        summary.profit.total < 0 ? "text-bad-fg" : ""
+                      }`}
+                    >
+                      {formatRupees(Math.abs(summary.profit.total))}
+                    </p>
+                  </div>
+                  <div className="flex h-2.5 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+                    <span className="bg-bad" style={{ width: `${outShare}%` }} />
+                    <span className="flex-1 bg-in" />
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 text-[15px]">
+                    <span>
+                      Came in <b className="text-in tabular-nums">{formatRupees(cameIn)}</b>
+                    </span>
+                    <span>
+                      Went out <b className="text-bad-fg tabular-nums">{formatRupees(wentOut)}</b>
+                    </span>
+                  </div>
+                  <span className="font-semibold text-accent">Open {fleet.name} →</span>
                 </Link>
+              );
+            })}
+
+            <details className="group rounded-2xl border-2 border-dashed border-line-strong p-5 open:border-solid open:border-line open:bg-surface">
+              <summary className="flex min-h-48 cursor-pointer list-none flex-col items-center justify-center gap-2 text-center group-open:min-h-0">
+                <span aria-hidden="true" className="grid h-12 w-12 place-items-center rounded-full bg-in-soft text-3xl font-semibold text-in">
+                  +
+                </span>
+                <span className="text-lg font-bold">
+                  Add a van <Pa className="text-muted">ਨਵੀਂ ਗੱਡੀ</Pa>
+                </span>
+                <span className="max-w-56 text-[15px] text-muted group-open:hidden">
+                  Each van keeps its own drivers, entries and bills.
+                </span>
+              </summary>
+              <div className="mt-4">
+                <ActionForm action={createFleet} submitLabel="Add van">
+                  <FleetFields />
+                </ActionForm>
+              </div>
+            </details>
+          </div>
+          {shown.length > 0 && (
+            <p className="mt-3 text-[15px] text-muted">
+              The bar shows what went out (orange) and what was left (blue) of the money that came in.
+            </p>
+          )}
+        </section>
+
+        {inactive.length > 0 && (
+          <section>
+            <h2 className="mb-2 text-lg font-bold">Vans not in use</h2>
+            <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
+              {inactive.map(({ fleet }) => (
+                <li key={fleet.id}>
+                  <Link href={fleetPath(fleet.id)} className="flex min-h-12 items-center px-4 py-3 hover:bg-raised">
+                    {fleet.name}
+                    {fleet.reg_number && <span className="text-muted">&nbsp;· {formatPlate(fleet.reg_number)}</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section>
+          <h2 className="text-lg font-bold">
+            Admins <Pa className="text-muted">ਮਾਲਕ</Pa>
+          </h2>
+          <p className="mb-2 text-[15px] text-muted">Admins can see and change every van.</p>
+          <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
+            {admins.map((a) => (
+              <li key={a.id} className="flex flex-wrap justify-between gap-x-3 px-4 py-3">
+                <span className="font-semibold">{a.full_name}</span>
+                <span className="text-muted tabular-nums">{a.phone}</span>
               </li>
             ))}
           </ul>
         </section>
-      )}
-
-      <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-subtle">Admins</h2>
-        <ul className="divide-y divide-line rounded-xl border border-line bg-surface text-sm">
-          {admins.map((a) => (
-            <li key={a.id} className="px-4 py-2.5">
-              {a.full_name} <span className="text-subtle">· @{a.username} · {a.phone}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-xs text-subtle">Admins can see and manage every van.</p>
-      </section>
-    </div>
+      </div>
+    </>
   );
 }
 
-function Stat({ label, value, strong = false }: { label: string; value: number; strong?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-subtle">{label}</p>
-      <p
-        className={`truncate tabular-nums ${strong ? "text-base font-bold" : "font-semibold"} ${
-          strong && value < 0 ? "text-bad-fg" : ""
-        }`}
-      >
-        {formatRupees(value)}
-      </p>
-    </div>
-  );
-}

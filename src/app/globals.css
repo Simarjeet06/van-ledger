@@ -1,46 +1,67 @@
 @import "tailwindcss";
 
-/* One dark theme for the whole app. Pages use these names (bg-surface,
-   text-muted, border-line…) instead of raw Tailwind colours, so the look can
-   be changed here in one place. */
+/* One light, high-contrast theme for the whole app, readable outdoors on a
+   phone. Pages use these names (bg-surface, text-muted, border-line…) instead
+   of raw Tailwind colours, so the look can be changed here in one place.
+   Blue = money came in, orange = money went out, green = saved / left in hand. */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-inter-tight), var(--font-inter);
+  --font-pa: var(--font-gurmukhi);
 
-  --color-canvas: #0b0e14;       /* page background */
-  --color-surface: #151922;      /* cards, header, inputs */
-  --color-raised: #1d222d;       /* hover, chips, tracks */
-  --color-line: #262c38;         /* borders and dividers */
-  --color-line-strong: #353d4c;  /* input and button borders */
+  --color-canvas: #ffffff;       /* page background, inputs */
+  --color-surface: #ffffff;      /* cards */
+  --color-soft: #f5f7fa;         /* tinted panels */
+  --color-raised: #f2f4f7;       /* hover, chips, tracks */
+  --color-line: #e4e7ec;         /* borders and dividers */
+  --color-line-strong: #98a2b3;  /* input and button borders */
 
-  --color-fg: #e9ecf2;           /* main text */
-  --color-muted: #a3abba;        /* secondary text */
-  --color-subtle: #7d8597;       /* hints, captions */
+  --color-fg: #0f172a;           /* main text */
+  --color-muted: #475467;        /* secondary text */
+  --color-subtle: #667085;       /* hints, captions */
 
-  --color-accent: #3b6ef5;       /* primary buttons */
-  --color-accent-hover: #2f5fe0;
-  --color-accent-fg: #8db0ff;    /* links on dark */
+  --color-ink: #10243e;          /* header band, dark buttons */
+  --color-ink-2: #152e4e;        /* panels on the band */
+  --color-ink-fg: #c9d3e1;       /* secondary text on the band */
 
-  --color-good: #15803d;         /* payment received */
-  --color-good-hover: #166534;
-  --color-good-fg: #4ade80;
-  --color-good-soft: #0f2a1b;
+  --color-accent: #1c64f2;       /* primary buttons, links */
+  --color-accent-hover: #1046b8;
+  --color-accent-fg: #1c64f2;
 
-  --color-bad: #dc2626;          /* expense */
-  --color-bad-hover: #b91c1c;
-  --color-bad-fg: #f87171;
-  --color-bad-soft: #2b1316;
+  --color-in: #1c64f2;           /* money came in */
+  --color-in-hover: #1046b8;
+  --color-in-soft: #e8f0fe;
+
+  --color-good: #1f8a4c;         /* saved, left in hand */
+  --color-good-hover: #18703d;
+  --color-good-fg: #1f7a44;
+  --color-good-soft: #e8f6ee;
+
+  --color-bad: #e8590c;          /* money went out, errors */
+  --color-bad-hover: #c2410c;
+  --color-bad-fg: #c2410c;
+  --color-bad-soft: #fff1e8;
+
+  --color-warn-soft: #fffaf0;    /* to-do panel */
+  --color-warn: #f5c26b;
 }
 
 :root {
-  color-scheme: dark; /* dark date pickers, scrollbars and file inputs */
+  color-scheme: light;
 }
 
 body {
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+  font-size: 17px;
 }
 
 /* Stop iOS from flashing grey when buttons are tapped. */
 a,
 button {
   -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid #8fb6ff;
+  outline-offset: 2px;
 }

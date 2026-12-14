@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   ADMIN_ONLY_CATEGORIES,
   CATEGORY_LABELS,
+  CATEGORY_PA,
   DRIVER_CATEGORIES,
   SHIFT_LABELS,
   type Category,
@@ -12,6 +13,9 @@ import {
 } from "@/lib/constants";
 import type { EntryFormState } from "@/lib/entry-actions";
 import { DateChoice } from "./date-choice";
+import { CATEGORY_ICONS, Icon } from "./icons";
+import { Pa } from "./pa";
+import { ShiftChoice } from "./shift-choice";
 import { ErrorText, Field, inputClass, SubmitButton } from "./ui";
 import { useEntryForm } from "./use-entry-form";
 
@@ -50,7 +54,7 @@ export function ExpenseForm({
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <Field label="Date">
+      <Field group={!isAdmin} label="Date" pa="ਤਾਰੀਖ਼">
         <DateChoice
           name="entry_date"
           today={today}
@@ -60,28 +64,37 @@ export function ExpenseForm({
         />
       </Field>
 
-      <Field label="Category">
-        <select
-          name="category"
-          required
-          value={category}
-          onChange={(e) => setCategory(e.target.value as Category)}
-          className={inputClass}
-        >
-          <option value="" disabled>
-            Choose…
-          </option>
-          {categories.map((c) => (
-            <option key={c} value={c}>
-              {CATEGORY_LABELS[c]}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <fieldset>
+        <legend className="mb-1.5 font-semibold">
+          What for? <Pa className="text-muted">ਕਿਸ ਚੀਜ਼ ਦਾ?</Pa>
+        </legend>
+        <input type="hidden" name="category" value={category} />
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          {categories.map((c) => {
+            const on = c === category;
+            return (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setCategory(c)}
+                className={`flex min-h-22 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-1 py-2 text-center leading-tight transition-colors ${
+                  on ? "border-bad bg-bad-soft text-bad-fg" : "border-line bg-surface text-ink hover:border-line-strong"
+                }`}
+              >
+                <Icon name={CATEGORY_ICONS[c]} size={28} />
+                <span className="text-sm font-bold">{CATEGORY_LABELS[c]}</span>
+                <Pa className="text-[13px]">{CATEGORY_PA[c]}</Pa>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
 
       {isAdmin && category === "substitute" && (
         <Field
-          label="Substitute replaced which driver?"
+          label="Substitute drove for which driver?"
+          pa="ਕਿਸ ਦੀ ਥਾਂ?"
           hint="This amount is counted as expense for their shift and taken off their salary."
         >
           <select
@@ -103,21 +116,12 @@ export function ExpenseForm({
       )}
 
       {isAdmin && category !== "substitute" && (
-        <Field label="Shift" hint="Use Common for EMI, insurance and other van costs.">
-          <select name="shift" required defaultValue={initial?.shift ?? ""} className={inputClass}>
-            <option value="" disabled>
-              Choose…
-            </option>
-            {(["day", "night", "common"] as const).map((s) => (
-              <option key={s} value={s}>
-                {SHIFT_LABELS[s]}
-              </option>
-            ))}
-          </select>
+        <Field group label="Which shift?" pa="ਕਿਹੜੀ ਸ਼ਿਫਟ?" hint="Choose Van bills for EMI, insurance and other costs shared by both shifts.">
+          <ShiftChoice options={["day", "night", "common"]} defaultValue={initial?.shift} />
         </Field>
       )}
 
-      <Field label="Amount (₹)">
+      <Field label="Amount (₹)" pa="ਕਿੰਨੇ ਪੈਸੇ">
         <input
           name="amount"
           type="number"
@@ -130,7 +134,7 @@ export function ExpenseForm({
         />
       </Field>
 
-      <Field label="Reason">
+      <Field label="Note" pa="ਵੇਰਵਾ">
         <input
           name="reason"
           required
@@ -141,7 +145,7 @@ export function ExpenseForm({
       </Field>
 
       {category === "diesel" && (
-        <Field label="Odometer reading (km)" hint="Optional. Helps work out the van's mileage.">
+        <Field label="Odometer (km)" pa="ਮੀਟਰ ਰੀਡਿੰਗ" hint="Optional. Helps work out the van's mileage.">
           <input
             name="odometer_km"
             type="number"
@@ -156,6 +160,7 @@ export function ExpenseForm({
 
       <Field
         label={initial ? "Replace bill photo" : "Bill photo"}
+        pa="ਬਿੱਲ ਦੀ ਫੋਟੋ"
         hint={initial ? "Leave empty to keep the current photo." : "Optional but recommended."}
       >
         <input
@@ -163,12 +168,16 @@ export function ExpenseForm({
           type="file"
           accept="image/*"
           capture="environment"
-          className="block w-full text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-line-strong file:px-3 file:py-2 file:font-medium"
+          className="block w-full text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-4 file:py-3 file:font-semibold file:text-white"
         />
       </Field>
 
       <ErrorText message={error} />
-      <SubmitButton pending={pending}>{submitLabel}</SubmitButton>
+      {category ? (
+        <SubmitButton pending={pending} tone="good">{submitLabel}</SubmitButton>
+      ) : (
+        <p className="rounded-2xl bg-raised px-4 py-4 text-center font-semibold text-muted">Choose what it was for first</p>
+      )}
     </form>
   );
 }

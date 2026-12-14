@@ -2,21 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Pa } from "./pa";
 
 const TABS = [
-  { path: "", label: "Dashboard" },
-  { path: "/entries", label: "Entries" },
-  { path: "/drivers", label: "Drivers" },
-  { path: "/fixed-costs", label: "Fixed costs" },
-  { path: "/details", label: "Details" },
+  { path: "", label: "Home", pa: "ਘਰ" },
+  { path: "/entries", label: "All entries", pa: "ਸਾਰਾ ਹਿਸਾਬ" },
+  { path: "/drivers", label: "Drivers", pa: "ਡਰਾਈਵਰ" },
+  { path: "/fixed-costs", label: "Monthly bills", pa: "ਮਹੀਨੇ ਦੇ ਬਿੱਲ" },
+  { path: "/details", label: "Van papers", pa: "ਗੱਡੀ ਦੇ ਕਾਗ਼ਜ਼" },
 ];
 
-// Tabs for one van; the current section is underlined.
+// Tabs for one van, on the dark band; the current section is underlined.
 export function FleetNav({ base }: { base: string }) {
   const pathname = usePathname();
   return (
-    <nav className="-mx-4 border-b border-line px-2 sm:mx-0 sm:px-0">
-      <div className="flex gap-1 overflow-x-auto">
+    <nav aria-label="Van sections" className="-mx-4 overflow-x-auto px-2">
+      <div className="flex gap-0.5">
         {TABS.map((tab) => {
           const href = base + tab.path;
           const active = tab.path === "" ? pathname === base : pathname.startsWith(href);
@@ -25,11 +26,12 @@ export function FleetNav({ base }: { base: string }) {
               key={tab.label}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
-                active ? "border-accent text-fg" : "border-transparent text-subtle hover:text-fg"
+              className={`whitespace-nowrap border-b-4 px-3.5 py-2.5 leading-tight transition-colors ${
+                active ? "border-white font-bold text-white" : "border-transparent font-semibold text-ink-fg hover:text-white"
               }`}
             >
               {tab.label}
+              <Pa className="block text-sm text-ink-fg">{tab.pa}</Pa>
             </Link>
           );
         })}

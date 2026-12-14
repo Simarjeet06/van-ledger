@@ -1,25 +1,58 @@
-import { inputClass } from "./ui";
+import Link from "next/link";
+import { currentMonth, formatMonth } from "@/lib/dates";
 
-// Plain GET form so the month lives in the URL (?month=2026-11).
+function shiftMonth(month: string, by: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + by, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function monthOnly(month: string): string {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" });
+}
+
+// "‹ November | December 2026 | January ›". The month lives in the URL
+// (?month=2026-11), so other query values in `extra` are kept.
 export function MonthPicker({
   month,
   extra,
+  dark = false,
 }: {
   month: string;
   extra?: Record<string, string | undefined>;
+  dark?: boolean;
 }) {
+  const href = (m: string) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(extra ?? {})) if (v) q.set(k, v);
+    q.set("month", m);
+    return `?${q}`;
+  };
+  const prev = shiftMonth(month, -1);
+  const next = shiftMonth(month, 1);
+  const canNext = next <= currentMonth();
+  const btn = `flex min-h-11 items-center rounded-xl border px-3.5 text-[15px] font-semibold transition-colors ${
+    dark ? "border-white/35 text-white hover:bg-white/10" : "border-line-strong bg-surface text-ink hover:bg-raised"
+  }`;
+  const off = `flex min-h-11 items-center rounded-xl border px-3.5 text-[15px] font-semibold ${
+    dark ? "border-white/15 text-white/40" : "border-line text-subtle"
+  }`;
+
   return (
-    <form className="flex items-end gap-2">
-      {Object.entries(extra ?? {}).map(([k, v]) =>
-        v ? <input key={k} type="hidden" name={k} value={v} /> : null,
+    <nav aria-label="Choose month" className="flex flex-wrap items-center gap-2">
+      <Link href={href(prev)} className={btn}>
+        ‹ {monthOnly(prev)}
+      </Link>
+      <span className="px-2 text-lg font-bold">{formatMonth(month)}</span>
+      {canNext ? (
+        <Link href={href(next)} className={btn}>
+          {monthOnly(next)} ›
+        </Link>
+      ) : (
+        <span className={off} aria-disabled="true">
+          {monthOnly(next)} ›
+        </span>
       )}
-      <label className="block">
-        <span className="mb-1 block text-xs font-medium text-muted">Month</span>
-        <input type="month" name="month" defaultValue={month} className={`${inputClass} py-2`} />
-      </label>
-      <button className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-medium hover:bg-raised">
-        Show
-      </button>
-    </form>
+    </nav>
   );
 }

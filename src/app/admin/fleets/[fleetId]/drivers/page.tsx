@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ShiftChoice } from "@/components/shift-choice";
+import { Pa } from "@/components/pa";
 import { ActionForm } from "@/components/action-form";
 import { Field, inputClass } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
@@ -20,7 +22,7 @@ export default async function DriversPage({ params }: PageProps<"/admin/fleets/[
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Drivers</h2>
+        <h2 className="text-xl font-bold">Drivers <Pa className="text-muted">ਡਰਾਈਵਰ</Pa></h2>
         {balances.length === 0 ? (
           <p className="rounded-xl border border-dashed border-line-strong bg-surface px-4 py-8 text-center text-subtle">
             No drivers on this van yet. Add one using the form.
@@ -45,7 +47,7 @@ export default async function DriversPage({ params }: PageProps<"/admin/fleets/[
                     </p>
                   </div>
                   <div className="text-right text-sm">
-                    <p className="font-semibold tabular-nums">{formatRupees(b.remaining)} left</p>
+                    <p className="text-lg font-bold tabular-nums">{formatRupees(b.remaining)} to pay</p>
                     <p className="text-subtle">{formatMonth(month)}</p>
                   </div>
                 </Link>
@@ -55,31 +57,25 @@ export default async function DriversPage({ params }: PageProps<"/admin/fleets/[
         )}
       </section>
 
-      <section className="h-fit rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
-        <h2 className="mb-3 font-semibold">Add a driver</h2>
+      <section className="h-fit rounded-2xl border border-line bg-surface p-4">
+        <h2 className="mb-3 text-xl font-bold">Add a driver <Pa className="text-muted">ਨਵਾਂ ਡਰਾਈਵਰ</Pa></h2>
         <ActionForm action={createDriver.bind(null, fleetId)} submitLabel="Create driver login" resetOnSuccess>
-          <Field label="Full name">
+          <Field label="Full name" pa="ਪੂਰਾ ਨਾਮ">
             <input name="full_name" required className={inputClass} />
           </Field>
-          <Field label="Mobile number" hint="The driver logs in with this number">
+          <Field label="Mobile number" pa="ਮੋਬਾਈਲ ਨੰਬਰ" hint="The driver logs in with this number">
             <input name="phone" type="tel" inputMode="numeric" required className={inputClass} />
           </Field>
           <Field label="Username" hint="Shown on their entries, e.g. gurpreet_day">
             <input name="username" required autoCapitalize="none" className={inputClass} />
           </Field>
-          <Field label="Shift">
-            <select name="shift" required defaultValue="" className={inputClass}>
-              <option value="" disabled>
-                Choose…
-              </option>
-              <option value="day">Day</option>
-              <option value="night">Night</option>
-            </select>
+          <Field group label="Shift" pa="ਸ਼ਿਫਟ">
+            <ShiftChoice options={["day", "night"]} />
           </Field>
-          <Field label="Monthly salary (₹)">
+          <Field label="Monthly salary (₹)" pa="ਮਹੀਨੇ ਦੀ ਤਨਖ਼ਾਹ">
             <input name="monthly_salary" type="number" min="1" required className={inputClass} />
           </Field>
-          <Field label="PIN" hint={`At least ${MIN_PASSWORD_LENGTH} digits. Tell it to the driver.`}>
+          <Field label="PIN" pa="ਪਿੰਨ" hint={`At least ${MIN_PASSWORD_LENGTH} digits. Tell it to the driver.`}>
             <input
               name="pin"
               inputMode="numeric"

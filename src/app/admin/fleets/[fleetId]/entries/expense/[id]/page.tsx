@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Pa } from "@/components/pa";
 import { notFound } from "next/navigation";
 import { ExpenseForm } from "@/components/expense-form";
 import { requireRole } from "@/lib/auth";
@@ -21,10 +22,10 @@ export default async function EditExpensePage({ params }: PageProps<"/admin/flee
 
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <Link href={`${base}/entries`} className="text-sm font-medium text-accent-fg">
-        ← Entries
+      <Link href={`${base}/entries`} className="inline-flex min-h-11 items-center font-semibold text-accent">
+        ← All entries
       </Link>
-      <h1 className="text-xl font-semibold">Edit expense</h1>
+      <h1 className="font-display text-3xl font-bold tracking-tight">Fix expense <Pa className="text-[0.7em] text-muted">ਖ਼ਰਚਾ ਠੀਕ ਕਰੋ</Pa></h1>
       {bill && (
         <a href={bill} target="_blank" rel="noreferrer" className="block text-sm font-medium text-accent-fg underline">
           View current bill photo
