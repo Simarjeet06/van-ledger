@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Pa } from "@/components/pa";
 import { ActionForm } from "@/components/action-form";
 import { FleetFields } from "@/components/fleet-fields";
 import { requireRole } from "@/lib/auth";
@@ -14,8 +15,8 @@ export default async function FleetDetailsPage({
   if (!fleet) notFound();
 
   return (
-    <section className="max-w-xl rounded-2xl border border-line bg-surface p-4 shadow-sm shadow-black/20">
-      <h2 className="mb-3 text-lg font-semibold">Van details</h2>
+    <section className="max-w-xl rounded-2xl border border-line bg-surface p-4">
+      <h2 className="mb-3 text-xl font-bold">Van papers <Pa className="text-muted">ਗੱਡੀ ਦੇ ਕਾਗ਼ਜ਼</Pa></h2>
       <ActionForm action={updateFleet.bind(null, fleet.id)} submitLabel="Save details">
         <FleetFields fleet={fleet} />
         <label className="flex items-center gap-2 text-sm">

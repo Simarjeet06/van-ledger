@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Pa } from "@/components/pa";
 import { ExpenseForm } from "@/components/expense-form";
 import { requireRole } from "@/lib/auth";
 import { fleetPath, getProfiles } from "@/lib/data";
@@ -13,10 +14,10 @@ export default async function NewExpensePage({ params }: PageProps<"/admin/fleet
   const drivers = (await getProfiles()).filter((p) => p.role === "driver" && p.fleet_id === fleetId);
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <Link href={`${base}/entries`} className="text-sm font-medium text-accent-fg">
-        ← Entries
+      <Link href={`${base}/entries`} className="inline-flex min-h-11 items-center font-semibold text-accent">
+        ← Back
       </Link>
-      <h1 className="text-xl font-semibold">Add expense</h1>
+      <h1 className="font-display text-3xl font-bold tracking-tight">Add expense <Pa className="text-[0.7em] text-muted">ਖ਼ਰਚਾ ਲਿਖੋ</Pa></h1>
       <ExpenseForm
         action={addExpense.bind(null, fleetId)}
         isAdmin

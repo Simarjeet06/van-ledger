@@ -2,23 +2,20 @@ import Link from "next/link";
 import { logout } from "@/app/(auth)/actions";
 import { Logo } from "@/components/logo";
 import type { Profile } from "@/lib/auth";
-import { SHIFT_LABELS } from "@/lib/constants";
 
+// Dark band across the top of every signed-in page.
 export function AppHeader({ profile, home }: { profile: Profile; home: string }) {
   return (
-    <header className="sticky top-0 z-10 border-b border-line bg-canvas/80 backdrop-blur-md">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
-        <Link href={home} className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-fg">
-          <Logo size={32} />
+    <header className="bg-ink text-white">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+        <Link href={home} className="flex items-center gap-2.5 font-display text-xl font-bold tracking-tight">
+          <Logo size={34} />
           Van Ledger
         </Link>
-        <div className="flex items-center gap-3 text-sm">
-          <span className="text-right leading-tight text-muted">
-            <span className="block font-medium text-fg">@{profile.username}</span>
-            {profile.shift ? `${SHIFT_LABELS[profile.shift]} shift` : "Admin"}
-          </span>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-[15px] text-ink-fg sm:inline">{profile.full_name.split(" ")[0]}</span>
           <form action={logout}>
-            <button className="rounded-lg border border-line-strong px-3 py-2 font-medium text-muted transition-colors hover:bg-raised hover:text-fg">
+            <button className="flex min-h-11 items-center rounded-xl border border-white/35 px-3.5 text-[15px] font-medium transition-colors hover:bg-white/10">
               Log out
             </button>
           </form>

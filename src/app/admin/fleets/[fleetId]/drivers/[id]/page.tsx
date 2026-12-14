@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ShiftChoice } from "@/components/shift-choice";
+import { Pa } from "@/components/pa";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { MonthPicker } from "@/components/month-picker";
@@ -44,10 +46,10 @@ export default async function DriverDetailPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href={`${base}/drivers`} className="text-sm font-medium text-accent-fg">
-            ← Drivers
+          <Link href={`${base}/drivers`} className="inline-flex min-h-11 items-center font-semibold text-accent">
+            ← All drivers
           </Link>
-          <h2 className="text-xl font-semibold">{driver.full_name}</h2>
+          <h1 className="font-display text-3xl font-bold tracking-tight">{driver.full_name}</h1>
           <p className="text-sm text-muted">
             @{driver.username} · {driver.phone}
           </p>
@@ -55,8 +57,8 @@ export default async function DriverDetailPage({
         <MonthPicker month={month} />
       </div>
 
-      <section className="rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
-        <h2 className="mb-3 font-semibold">Salary · {formatMonth(month)}</h2>
+      <section className="rounded-2xl border border-line bg-surface p-4">
+        <h2 className="mb-3 text-xl font-bold">Salary · {formatMonth(month)}</h2>
         <dl className="space-y-1 text-sm">
           <Line label="Monthly salary" value={formatRupees(balance.salary)} />
           <Line label="− Paid to substitutes" value={formatRupees(balance.substituteDeductions)} />
@@ -72,8 +74,8 @@ export default async function DriverDetailPage({
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
-          <h2 className="mb-3 font-semibold">Record advance or salary</h2>
+        <section className="rounded-2xl border border-line bg-surface p-4">
+          <h2 className="mb-3 text-xl font-bold">Pay salary or advance <Pa className="text-muted">ਤਨਖ਼ਾਹ ਦਿਓ</Pa></h2>
           <ActionForm action={addDriverPayment.bind(null, id)} submitLabel="Save" resetOnSuccess>
             <Field label="Type">
               <select name="kind" required defaultValue="advance" className={inputClass}>
@@ -96,7 +98,7 @@ export default async function DriverDetailPage({
           </p>
         </section>
 
-        <section className="rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
+        <section className="rounded-2xl border border-line bg-surface p-4">
           <h2 className="mb-3 font-semibold">This month&apos;s history</h2>
           {substitutes.length + payments.length === 0 ? (
             <p className="text-sm text-subtle">Nothing recorded.</p>
@@ -133,7 +135,7 @@ export default async function DriverDetailPage({
           )}
         </section>
 
-        <section className="rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
+        <section className="rounded-2xl border border-line bg-surface p-4">
           <h2 className="mb-3 font-semibold">Driver details</h2>
           <ActionForm action={updateDriver.bind(null, id)} submitLabel="Save details">
             <Field label="Van" hint="Moving a driver keeps their past entries on this van.">
@@ -146,11 +148,8 @@ export default async function DriverDetailPage({
                 ))}
               </select>
             </Field>
-            <Field label="Shift">
-              <select name="shift" defaultValue={driver.shift!} className={inputClass}>
-                <option value="day">Day</option>
-                <option value="night">Night</option>
-              </select>
+            <Field group label="Shift" pa="ਸ਼ਿਫਟ">
+              <ShiftChoice options={["day", "night"]} defaultValue={driver.shift!} />
             </Field>
             <Field label="Monthly salary (₹)">
               <input
@@ -169,7 +168,7 @@ export default async function DriverDetailPage({
           </ActionForm>
         </section>
 
-        <section className="rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
+        <section className="rounded-2xl border border-line bg-surface p-4">
           <h2 className="mb-3 font-semibold">Reset PIN</h2>
           <ActionForm action={resetDriverPin.bind(null, id)} submitLabel="Set new PIN" resetOnSuccess>
             <Field label="New PIN" hint={`At least ${MIN_PASSWORD_LENGTH} digits`}>

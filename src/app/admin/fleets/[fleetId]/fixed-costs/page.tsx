@@ -1,4 +1,5 @@
 import { ActionForm } from "@/components/action-form";
+import { Pa } from "@/components/pa";
 import { Field, inputClass } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { CATEGORY_LABELS, FIXED_COST_CATEGORIES } from "@/lib/constants";
@@ -39,13 +40,13 @@ export default async function FixedCostsPage({ params }: PageProps<"/admin/fleet
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Fixed costs</h2>
+        <h2 className="text-xl font-bold">Monthly bills <Pa className="text-muted">ਮਹੀਨੇ ਦੇ ਬਿੱਲ</Pa></h2>
         <p className="text-sm text-muted">
-          Monthly costs like the van EMI. Add them to the month&apos;s expenses (under Common) with one
+          Monthly costs like the van EMI. Add them to the month&apos;s expenses (under Van bills) with one
           tap.
         </p>
 
-        <div className="rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
+        <div className="rounded-2xl border border-line bg-surface p-4">
           {!list.some((c) => c.active) ? (
             <p className="text-sm text-muted">
               No fixed costs yet. Add the van EMI, insurance and other monthly costs using the form.
@@ -95,8 +96,8 @@ export default async function FixedCostsPage({ params }: PageProps<"/admin/fleet
         )}
       </section>
 
-      <section className="h-fit rounded-2xl border border-line bg-surface shadow-sm shadow-black/20 p-4">
-        <h2 className="mb-3 font-semibold">Add fixed cost</h2>
+      <section className="h-fit rounded-2xl border border-line bg-surface p-4">
+        <h2 className="mb-3 text-xl font-bold">Add a monthly bill</h2>
         <ActionForm action={addFixedCost.bind(null, fleetId)} submitLabel="Add" resetOnSuccess>
           <Field label="Name">
             <input name="name" required placeholder="Van EMI" className={inputClass} />

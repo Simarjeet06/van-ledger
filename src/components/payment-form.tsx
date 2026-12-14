@@ -1,8 +1,9 @@
 "use client";
 
-import { SHIFT_LABELS } from "@/lib/constants";
 import type { EntryFormState } from "@/lib/entry-actions";
 import { DateChoice } from "./date-choice";
+import { Pa } from "./pa";
+import { ShiftChoice } from "./shift-choice";
 import { ErrorText, Field, inputClass, SubmitButton } from "./ui";
 import { useEntryForm } from "./use-entry-form";
 
@@ -35,7 +36,7 @@ export function PaymentForm({
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <Field label="Date received">
+      <Field group={!isAdmin} label="Date received" pa="ਤਾਰੀਖ਼">
         <DateChoice
           name="entry_date"
           today={today}
@@ -45,48 +46,31 @@ export function PaymentForm({
         />
       </Field>
 
-      <fieldset>
-        <legend className="mb-1 text-sm font-medium text-muted">
-          Covers which days? <span className="font-normal text-subtle">(for 2–3 days together)</span>
-        </legend>
+      <details
+        open={!!initial && initial.period_from !== initial.period_to}
+        className="rounded-2xl border border-line bg-soft px-4 py-3 open:pb-4"
+      >
+        <summary className="min-h-8 cursor-pointer font-semibold text-accent">
+          Payment for more than one day? <Pa className="text-muted">ਇੱਕ ਤੋਂ ਵੱਧ ਦਿਨ?</Pa>
+        </summary>
+        <p className="mt-1 mb-3 text-[15px] text-muted">Leave empty if it is for the date above.</p>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="From">
-            <input
-              name="period_from"
-              type="date"
-              required
-              defaultValue={initial?.period_from ?? today}
-              className={inputClass}
-            />
+          <Field label="From" pa="ਤੋਂ">
+            <input name="period_from" type="date" defaultValue={initial?.period_from} className={inputClass} />
           </Field>
-          <Field label="To">
-            <input
-              name="period_to"
-              type="date"
-              required
-              defaultValue={initial?.period_to ?? today}
-              className={inputClass}
-            />
+          <Field label="To" pa="ਤੱਕ">
+            <input name="period_to" type="date" defaultValue={initial?.period_to} className={inputClass} />
           </Field>
         </div>
-      </fieldset>
+      </details>
 
       {isAdmin && (
-        <Field label="Shift">
-          <select name="shift" required defaultValue={initial?.shift ?? ""} className={inputClass}>
-            <option value="" disabled>
-              Choose…
-            </option>
-            {(["day", "night"] as const).map((s) => (
-              <option key={s} value={s}>
-                {SHIFT_LABELS[s]}
-              </option>
-            ))}
-          </select>
+        <Field group label="Which shift?" pa="ਕਿਹੜੀ ਸ਼ਿਫਟ?">
+          <ShiftChoice options={["day", "night"]} defaultValue={initial?.shift} />
         </Field>
       )}
 
-      <Field label="Amount received (₹)">
+      <Field label="Amount received (₹)" pa="ਕਿੰਨੇ ਪੈਸੇ ਆਏ">
         <input
           name="amount"
           type="number"
@@ -99,7 +83,7 @@ export function PaymentForm({
         />
       </Field>
 
-      <Field label="Received from">
+      <Field label="Received from" pa="ਕਿਸ ਤੋਂ">
         <input
           name="payer"
           required
@@ -109,17 +93,17 @@ export function PaymentForm({
         />
       </Field>
 
-      <Field label="Note">
+      <Field label="Note" pa="ਵੇਰਵਾ" hint="Optional.">
         <input name="note" defaultValue={initial?.note ?? ""} className={inputClass} />
       </Field>
 
-      <Field label={initial ? "Replace receipt photo" : "Receipt photo"} hint="Optional.">
+      <Field label={initial ? "Replace receipt photo" : "Receipt photo"} pa="ਰਸੀਦ ਦੀ ਫੋਟੋ" hint="Optional.">
         <input
           name="photo"
           type="file"
           accept="image/*"
           capture="environment"
-          className="block w-full text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-line-strong file:px-3 file:py-2 file:font-medium"
+          className="block w-full text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-4 file:py-3 file:font-semibold file:text-white"
         />
       </Field>
 
